@@ -15,7 +15,6 @@
             height: 100vh;
             overflow: hidden;
         }
-        /* Menu Lateral de Botões */
         .sidebar {
             width: 300px;
             background: #1e1e1e;
@@ -44,7 +43,6 @@
         .channel-btn:hover, .channel-btn.active {
             background: #ff4757;
         }
-        /* Área do Player Principal */
         .player-container {
             flex-grow: 1;
             display: flex;
@@ -62,16 +60,14 @@
 </head>
 <body>
 
-    <!-- Menu com os Botões dos Links -->
     <div class="sidebar">
         <h2>Meus Canais</h2>
-        <!-- Podes adicionar quantos botões quiseres e mudar o link m3u8 aqui -->
-        <button class="channel-btn active" onclick="trocarCanal('http://157.245.131.127/hls/canal1/stream.m3u8', this)">Canal 1 (Principal)</button>
-        <button class="channel-btn" onclick="trocarCanal('http://157.245.131.127/hls/canal2/stream.m3u8', this)">Canal 2 (Esportes)</button>
-        <button class="channel-btn" onclick="trocarCanal('http://157.245.131.127/hls/canal3/stream.m3u8', this)">Canal 3 (Variedades)</button>
+        <!-- IMPORTANTE: Se o link principal for http, precisamos usar um proxy seguro ou o subdomínio que criamos -->
+        <button class="channel-btn active" onclick="trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal1/stream.m3u8', this)">Canal 1 (Principal)</button>
+        <button class="channel-btn" onclick="trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal2/stream.m3u8', this)">Canal 2 (Esportes)</button>
+        <button class="channel-btn" onclick="trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal3/stream.m3u8', this)">Canal 3 (Variedades)</button>
     </div>
 
-    <!-- Tela do Player -->
     <div class="player-container">
         <video id="videoPlayer" controls autoplay muted playsinline></video>
     </div>
@@ -81,21 +77,23 @@
         var hls = null;
 
         function trocarCanal(url, btnElement) {
-            // Remove a classe active de todos e põe no clicado
             document.querySelectorAll('.channel-btn').forEach(b => b.classList.remove('active'));
             btnElement.classList.add('active');
 
-            // Destrói o player anterior se existir
             if (hls) {
                 hls.destroy();
             }
 
             if (Hls.isSupported()) {
-                hls = new Hls();
+                hls = new Hls({
+                    xhrSetup: function (xhr, url) {
+                        xhr.withCredentials = false;
+                    }
+                });
                 hls.loadSource(url);
                 hls.attachMedia(video);
                 hls.on(Hls.Events.MANIFEST_PARSED, function() {
-                    video.play().catch(e => console.log("Autoplay barrado:", e));
+                    video.play().catch(e => console.log("Play barrado:", e));
                 });
             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                 video.src = url;
@@ -105,8 +103,8 @@
             }
         }
 
-        // Carrega o primeiro canal automaticamente ao abrir
-        trocarCanal('http://157.245.131.127/hls/canal1/stream.m3u8', document.querySelector('.channel-btn'));
+        // Inicia com o primeiro canal
+        trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal1/stream.m3u8', document.querySelector('.channel-btn'));
     </script>
 
 </body>
