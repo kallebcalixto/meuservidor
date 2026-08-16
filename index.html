@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Streams - KBSTV</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body {
+            margin: 0;
+            background: #121212;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        /* Menu Lateral de Botões */
+        .sidebar {
+            width: 300px;
+            background: #1e1e1e;
+            padding: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .sidebar h2 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #ff4757;
+        }
+        .channel-btn {
+            background: #2f3542;
+            color: white;
+            border: none;
+            padding: 12px 15px;
+            text-align: left;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .channel-btn:hover, .channel-btn.active {
+            background: #ff4757;
+        }
+        /* Área do Player Principal */
+        .player-container {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+            position: relative;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Menu com os Botões dos Links -->
+    <div class="sidebar">
+        <h2>Meus Canais</h2>
+        <!-- Podes adicionar quantos botões quiseres e mudar o link m3u8 aqui -->
+        <button class="channel-btn active" onclick="trocarCanal('http://157.245.131.127/hls/canal1/stream.m3u8', this)">Canal 1 (Principal)</button>
+        <button class="channel-btn" onclick="trocarCanal('http://157.245.131.127/hls/canal2/stream.m3u8', this)">Canal 2 (Esportes)</button>
+        <button class="channel-btn" onclick="trocarCanal('http://157.245.131.127/hls/canal3/stream.m3u8', this)">Canal 3 (Variedades)</button>
+    </div>
+
+    <!-- Tela do Player -->
+    <div class="player-container">
+        <video id="videoPlayer" controls autoplay muted playsinline></video>
+    </div>
+
+    <script>
+        var video = document.getElementById('videoPlayer');
+        var hls = null;
+
+        function trocarCanal(url, btnElement) {
+            // Remove a classe active de todos e põe no clicado
+            document.querySelectorAll('.channel-btn').forEach(b => b.classList.remove('active'));
+            btnElement.classList.add('active');
+
+            // Destrói o player anterior se existir
+            if (hls) {
+                hls.destroy();
+            }
+
+            if (Hls.isSupported()) {
+                hls = new Hls();
+                hls.loadSource(url);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                    video.play().catch(e => console.log("Autoplay barrado:", e));
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = url;
+                video.addEventListener('loadedmetadata', function() {
+                    video.play();
+                });
+            }
+        }
+
+        // Carrega o primeiro canal automaticamente ao abrir
+        trocarCanal('http://157.245.131.127/hls/canal1/stream.m3u8', document.querySelector('.channel-btn'));
+    </script>
+
+</body>
+</html>
