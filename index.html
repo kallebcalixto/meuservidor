@@ -1,111 +1,651 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-br">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel de Streams - KBSTV</title>
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <title>Central de Monitoramento - KBS TV</title>
+    <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet" />
     <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            margin: 0;
-            background: #121212;
-            color: #fff;
-            font-family: Arial, sans-serif;
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
+            background-color: #07090e;
+            color: #f3f4f6;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 30px;
         }
-        .sidebar {
-            width: 300px;
-            background: #1e1e1e;
-            padding: 20px;
-            box-shadow: 2px 0 10px rgba(0,0,0,0.5);
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-        .sidebar h2 {
-            font-size: 18px;
-            margin-bottom: 10px;
-            color: #ff4757;
-        }
-        .channel-btn {
-            background: #2f3542;
-            color: white;
-            border: none;
-            padding: 12px 15px;
-            text-align: left;
-            font-size: 16px;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        .channel-btn:hover, .channel-btn.active {
-            background: #ff4757;
-        }
-        .player-container {
-            flex-grow: 1;
+        #login-screen {
             display: flex;
             justify-content: center;
             align-items: center;
-            background: #000;
-            position: relative;
+            height: 80vh;
         }
-        video {
+        .login-box {
+            background: #111827;
+            border: 1px solid #1f2937;
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+        .login-box h2 {
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .login-box input {
+            width: 100%;
+            padding: 10px 14px;
+            background: #0b0f19;
+            border: 1px solid #374151;
+            border-radius: 6px;
+            color: white;
+            font-size: 14px;
+            margin-bottom: 15px;
+            outline: none;
+        }
+        .login-box input:focus { border-color: #2563eb; }
+        .login-box button {
+            width: 100%;
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .login-box button:hover { background: #1d4ed8; }
+        .error-msg {
+            color: #ef4444;
+            font-size: 12px;
+            margin-top: 10px;
+            display: none;
+        }
+        #main-app { display: none; }
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        header h1 {
+            font-size: 24px;
+            letter-spacing: 1px;
+            color: #ffffff;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+        header p {
+            color: #9ca3af;
+            font-size: 14px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .card {
+            background: #111827;
+            border: 1px solid #1f2937;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: #1f2937;
+            border-bottom: 1px solid #374151;
+        }
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            color: #e5e7eb;
+        }
+        .badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+            padding: 3px 8px;
+            border-radius: 20px;
+            text-transform: uppercase;
+        }
+        .badge-dot {
+            width: 7px;
+            height: 7px;
+            background-color: #ef4444;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .video-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+        }
+        .video-js {
             width: 100%;
             height: 100%;
-            object-fit: contain;
         }
+        .card-footer {
+            padding: 12px 16px;
+            background: #0b0f19;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .url-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            width: 100%;
+        }
+        .url-box {
+            font-family: monospace;
+            font-size: 12px;
+            color: #38bdf8;
+            background: #111827;
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #1f2937;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-grow: 1;
+        }
+        .btn-copy {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        .btn-copy:hover { background: #1d4ed8; }
+        
+        .disparador-panel {
+            background: #111827;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 4px;
+        }
+        .disparador-panel h4 {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #9ca3af;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .disparador-panel input {
+            width: 100%;
+            padding: 6px 10px;
+            background: #07090e;
+            border: 1px solid #374151;
+            border-radius: 4px;
+            color: white;
+            font-size: 11px;
+            margin-bottom: 6px;
+            outline: none;
+            font-family: monospace;
+        }
+        .disparador-panel input:focus { border-color: #2563eb; }
+        
+        .schedules-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            margin-bottom: 8px;
+            padding-right: 2px;
+        }
+        .schedule-item {
+            background: #07090e;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #1f2937;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .schedule-row-top {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .schedule-row-top input[type="time"] {
+            width: 100px;
+            margin-bottom: 0;
+        }
+        .label-mini {
+            font-size: 9px;
+            color: #9ca3af;
+            margin-bottom: 2px;
+            display: block;
+        }
+        .days-checkboxes {
+            display: flex;
+            justify-content: space-between;
+            gap: 2px;
+            background: #111827;
+            padding: 4px 6px;
+            border-radius: 4px;
+            border: 1px solid #1f2937;
+        }
+        .day-label {
+            font-size: 10px;
+            color: #9ca3af;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            gap: 2px;
+        }
+        .day-label input {
+            cursor: pointer;
+            margin: 0;
+            width: auto;
+        }
+        .btn-icon-del {
+            background: #dc2626;
+            color: white;
+            border: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .btn-icon-del:hover { background: #b91c1c; }
+
+        .btn-add-schedule {
+            background: #374151;
+            color: #f3f4f6;
+            border: none;
+            padding: 4px 8px;
+            font-size: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .btn-add-schedule:hover { background: #4b5563; }
+
+        .disparador-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 4px;
+        }
+        .btn-action {
+            flex: 1;
+            background: #374151;
+            color: white;
+            border: none;
+            padding: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-action.start { background: #059669; }
+        .btn-action.start:hover { background: #047857; }
+        .btn-action.stop { background: #dc2626; }
+        .btn-action.stop:hover { background: #b91c1c; }
+        .btn-save-agenda {
+            background: #2563eb;
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+        .btn-save-agenda:hover { background: #1d4ed8; }
     </style>
 </head>
 <body>
 
-    <div class="sidebar">
-        <h2>Meus Canais</h2>
-        <!-- IMPORTANTE: Se o link principal for http, precisamos usar um proxy seguro ou o subdomínio que criamos -->
-        <button class="channel-btn active" onclick="trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal1/stream.m3u8', this)">Canal 1 (Principal)</button>
-        <button class="channel-btn" onclick="trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal2/stream.m3u8', this)">Canal 2 (Esportes)</button>
-        <button class="channel-btn" onclick="trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal3/stream.m3u8', this)">Canal 3 (Variedades)</button>
+    <!-- TELA DE LOGIN -->
+    <div id="login-screen">
+        <div class="login-box">
+            <h2>KBS TV - Restrito</h2>
+            <input type="password" id="password-input" placeholder="Digite a senha de acesso" onkeypress="handleKeyPress(event)">
+            <button onclick="checkPassword()">Entrar</button>
+            <div id="error-msg" class="error-msg">Senha incorreta!</div>
+        </div>
     </div>
 
-    <div class="player-container">
-        <video id="videoPlayer" controls autoplay muted playsinline></video>
+    <!-- PAINEL PRINCIPAL -->
+    <div id="main-app">
+        <header>
+            <h1>Central de Monitoramento - KBS TV</h1>
+            <p>Servidor de Transmissão ao Vivo (HLS / SRS)</p>
+        </header>
+
+        <div class="grid" id="channels-grid"></div>
     </div>
 
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    <script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
     <script>
-        var video = document.getElementById('videoPlayer');
-        var hls = null;
+        const firebaseConfig = {
+            databaseURL: "https://disparo-89282-default-rtdb.firebaseio.com"
+        };
 
-        function trocarCanal(url, btnElement) {
-            document.querySelectorAll('.channel-btn').forEach(b => b.classList.remove('active'));
-            btnElement.classList.add('active');
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
 
-            if (hls) {
-                hls.destroy();
-            }
+        const corretPassword = "Sa200783kbs";
+        const totalChannels = 4;
 
-            if (Hls.isSupported()) {
-                hls = new Hls({
-                    xhrSetup: function (xhr, url) {
-                        xhr.withCredentials = false;
-                    }
-                });
-                hls.loadSource(url);
-                hls.attachMedia(video);
-                hls.on(Hls.Events.MANIFEST_PARSED, function() {
-                    video.play().catch(e => console.log("Play barrado:", e));
-                });
-            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                video.src = url;
-                video.addEventListener('loadedmetadata', function() {
-                    video.play();
-                });
+        function checkPassword() {
+            const inputVal = document.getElementById('password-input').value;
+            if (inputVal === corretPassword) {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('main-app').style.display = 'block';
+                loadPlayers();
+            } else {
+                document.getElementById('error-msg').style.display = 'block';
             }
         }
 
-        // Inicia com o primeiro canal
-        trocarCanal('https://stream.kbstvcolombo.com.br/hls/canal1/stream.m3u8', document.querySelector('.channel-btn'));
-    </script>
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') {
+                checkPassword();
+            }
+        }
 
+        function loadPlayers() {
+            const grid = document.getElementById('channels-grid');
+            if (grid.innerHTML !== "") return;
+
+            for (let i = 1; i <= totalChannels; i++) {
+                const streamUrl = `https://live.kbstvpro.com.br/live/canal${i}.m3u8`;
+                
+                grid.innerHTML += `
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">CANAL 0${i}</span>
+                            <div class="badge">
+                                <div class="badge-dot"></div> AO VIVO
+                            </div>
+                        </div>
+                        <div class="video-container">
+                            <video id="v${i}" class="video-js vjs-default-skin vjs-big-play-centered" controls preload="auto"></video>
+                        </div>
+                        <div class="card-footer">
+                            <div class="url-row">
+                                <div class="url-box" id="url${i}">${streamUrl}</div>
+                                <button class="btn-copy" onclick="copyUrl('url${i}', this)">Copiar URL</button>
+                            </div>
+
+                            <div class="disparador-panel">
+                                <h4>
+                                    Agendamento & Dias da Semana (Firebase)
+                                    <button class="btn-add-schedule" onclick="addScheduleRow(${i})">+ Horário</button>
+                                </h4>
+                                <input type="text" id="ytKey${i}" placeholder="Chave de Stream do YouTube">
+                                <input type="text" id="fbKey${i}" placeholder="Chave de Stream do Facebook (Opcional)">
+                                
+                                <div class="schedules-list" id="schedulesList${i}">
+                                    <div class="schedule-item">
+                                        <div class="schedule-row-top">
+                                            <div style="flex: 1;">
+                                                <span class="label-mini">Início</span>
+                                                <input type="time" class="startTime" value="18:00">
+                                            </div>
+                                            <div style="flex: 1;">
+                                                <span class="label-mini">Parada</span>
+                                                <input type="time" class="stopTime" value="22:00">
+                                            </div>
+                                            <button class="btn-icon-del" onclick="this.closest('.schedule-item').remove()" title="Remover">✕</button>
+                                        </div>
+                                        <div class="days-checkboxes">
+                                            <label class="day-label"><input type="checkbox" class="day-cb" value="1" checked> Seg</label>
+                                            <label class="day-label"><input type="checkbox" class="day-cb" value="2" checked> Ter</label>
+                                            <label class="day-label"><input type="checkbox" class="day-cb" value="3" checked> Qua</label>
+                                            <label class="day-label"><input type="checkbox" class="day-cb" value="4" checked> Qui</label>
+                                            <label class="day-label"><input type="checkbox" class="day-cb" value="5" checked> Sex</label>
+                                            <label class="day-label"><input type="checkbox" class="day-cb" value="6"> Sáb</label>
+                                            <label class="day-label"><input type="checkbox" class="day-cb" value="0"> Dom</label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button class="btn-save-agenda" onclick="salvarAgendaFirebase(${i})">Salvar Agenda no Firebase</button>
+
+                                <div class="disparador-actions" style="margin-top: 6px;">
+                                    <button class="btn-action start" onclick="enviarComando(${i}, 'start')">Disparar Live Externa</button>
+                                    <button class="btn-action stop" onclick="enviarComando(${i}, 'stop')">Parar Live</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            for (let i = 1; i <= totalChannels; i++) {
+                db.ref(`channels/${i}`).once('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (!data) return;
+
+                    if (data.yt) document.getElementById(`ytKey${i}`).value = data.yt;
+                    if (data.fb) document.getElementById(`fbKey${i}`).value = data.fb;
+
+                    if (data.schedules && Array.isArray(data.schedules)) {
+                        const list = document.getElementById(`schedulesList${i}`);
+                        list.innerHTML = ""; 
+
+                        data.schedules.forEach(sch => {
+                            const row = document.createElement('div');
+                            row.className = 'schedule-item';
+                            row.innerHTML = `
+                                <div class="schedule-row-top">
+                                    <div style="flex: 1;">
+                                        <span class="label-mini">Início</span>
+                                        <input type="time" class="startTime" value="${sch.start || '18:00'}">
+                                    </div>
+                                    <div style="flex: 1;">
+                                        <span class="label-mini">Parada</span>
+                                        <input type="time" class="stopTime" value="${sch.stop || '22:00'}">
+                                    </div>
+                                    <button class="btn-icon-del" onclick="this.closest('.schedule-item').remove()" title="Remover">✕</button>
+                                </div>
+                                <div class="days-checkboxes">
+                                    <label class="day-label"><input type="checkbox" class="day-cb" value="1" ${sch.days && sch.days[1] ? 'checked' : ''}> Seg</label>
+                                    <label class="day-label"><input type="checkbox" class="day-cb" value="2" ${sch.days && sch.days[2] ? 'checked' : ''}> Ter</label>
+                                    <label class="day-label"><input type="checkbox" class="day-cb" value="3" ${sch.days && sch.days[3] ? 'checked' : ''}> Qua</label>
+                                    <label class="day-label"><input type="checkbox" class="day-cb" value="4" ${sch.days && sch.days[4] ? 'checked' : ''}> Qui</label>
+                                    <label class="day-label"><input type="checkbox" class="day-cb" value="5" ${sch.days && sch.days[5] ? 'checked' : ''}> Sex</label>
+                                    <label class="day-label"><input type="checkbox" class="day-cb" value="6" ${sch.days && sch.days[6] ? 'checked' : ''}> Sáb</label>
+                                    <label class="day-label"><input type="checkbox" class="day-cb" value="0" ${sch.days && sch.days[0] ? 'checked' : ''}> Dom</label>
+                                </div>
+                            `;
+                            list.appendChild(row);
+                        });
+                    }
+                });
+            }
+
+            setTimeout(() => {
+                for (let i = 1; i <= totalChannels; i++) {
+                    const streamUrl = `https://live.kbstvpro.com.br/live/canal${i}.m3u8`;
+                    videojs(`v${i}`).src({
+                        src: streamUrl,
+                        type: 'application/x-mpegURL'
+                    });
+                }
+            }, 100);
+        }
+
+        function addScheduleRow(canalId) {
+            const list = document.getElementById(`schedulesList${canalId}`);
+            const row = document.createElement('div');
+            row.className = 'schedule-item';
+            row.innerHTML = `
+                <div class="schedule-row-top">
+                    <div style="flex: 1;">
+                        <span class="label-mini">Início</span>
+                        <input type="time" class="startTime" value="12:00">
+                    </div>
+                    <div style="flex: 1;">
+                        <span class="label-mini">Parada</span>
+                        <input type="time" class="stopTime" value="14:00">
+                    </div>
+                    <button class="btn-icon-del" onclick="this.closest('.schedule-item').remove()" title="Remover">✕</button>
+                </div>
+                <div class="days-checkboxes">
+                    <label class="day-label"><input type="checkbox" class="day-cb" value="1" checked> Seg</label>
+                    <label class="day-label"><input type="checkbox" class="day-cb" value="2" checked> Ter</label>
+                    <label class="day-label"><input type="checkbox" class="day-cb" value="3" checked> Qua</label>
+                    <label class="day-label"><input type="checkbox" class="day-cb" value="4" checked> Qui</label>
+                    <label class="day-label"><input type="checkbox" class="day-cb" value="5" checked> Sex</label>
+                    <label class="day-label"><input type="checkbox" class="day-cb" value="6"> Sáb</label>
+                    <label class="day-label"><input type="checkbox" class="day-cb" value="0"> Dom</label>
+                </div>
+            `;
+            list.appendChild(row);
+        }
+
+        function salvarAgendaFirebase(canalId) {
+            const ytKey = document.getElementById(`ytKey${canalId}`).value.trim();
+            const fbKey = document.getElementById(`fbKey${canalId}`).value.trim();
+            const list = document.getElementById(`schedulesList${canalId}`);
+            const items = list.querySelectorAll('.schedule-item');
+
+            let schedules = [];
+            items.forEach(item => {
+                const start = item.querySelector('.startTime').value;
+                const stop = item.querySelector('.stopTime').value;
+                const checkboxes = item.querySelectorAll('.day-cb');
+                
+                let days = {};
+                checkboxes.forEach(cb => {
+                    days[cb.value] = cb.checked;
+                });
+
+                schedules.push({ start, stop, days });
+            });
+
+            db.ref(`channels/${canalId}`).set({
+                yt: ytKey,
+                fb: fbKey,
+                schedules: schedules
+            }, (error) => {
+                if (error) {
+                    alert("Erro ao salvar no Firebase: " + error.message);
+                } else {
+                    alert(`Agenda do Canal 0${canalId} salva com sucesso no Firebase!`);
+                }
+            });
+        }
+
+        function copyUrl(elementId, btn) {
+            const text = document.getElementById(elementId).innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                const originalText = btn.innerText;
+                btn.innerText = "Copiado!";
+                btn.style.background = "#10b981";
+                setTimeout(() => {
+                    btn.innerText = originalText;
+                    btn.style.background = "#2563eb";
+                }, 2000);
+            });
+        }
+
+        function enviarComando(canalId, acao) {
+            const ytKey = document.getElementById(`ytKey${canalId}`).value.trim();
+            const fbKey = document.getElementById(`fbKey${canalId}`).value.trim();
+
+            if (acao === 'start' && !ytKey && !fbKey) {
+                alert(`Insira pelo menos uma chave de transmissão para o Canal 0${canalId}!`);
+                return;
+            }
+
+            const serverApi = `http://142.93.121.11:3000/api/disparar`;
+
+            fetch(serverApi, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    canal: canalId,
+                    acao: acao,
+                    yt: ytKey,
+                    fb: fbKey
+                })
+            }).catch(err => console.error("Erro de conexão"));
+        }
+
+        setInterval(() => {
+            const agora = new Date();
+            const diaHoje = agora.getDay();
+            const horaAtual = String(agora.getHours()).padStart(2, '0') + ":" + String(agora.getMinutes()).padStart(2, '0');
+            
+            for (let i = 1; i <= totalChannels; i++) {
+                const list = document.getElementById(`schedulesList${i}`);
+                if (!list) continue;
+
+                const items = list.querySelectorAll('.schedule-item');
+                items.forEach((item, index) => {
+                    const startVal = item.querySelector('.startTime').value;
+                    const stopVal = item.querySelector('.stopTime').value;
+                    
+                    const dayCheckbox = item.querySelector(`.day-cb[value="${diaHoje}"]`);
+                    if (!dayCheckbox || !dayCheckbox.checked) return;
+
+                    if (startVal && horaAtual === startVal) {
+                        const key = `start_${i}_${index}`;
+                        if (window[key] !== horaAtual) {
+                            window[key] = horaAtual;
+                            enviarComando(i, 'start');
+                        }
+                    }
+
+                    if (stopVal && horaAtual === stopVal) {
+                        const key = `stop_${i}_${index}`;
+                        if (window[key] !== horaAtual) {
+                            window[key] = horaAtual;
+                            enviarComando(i, 'stop');
+                        }
+                    }
+                });
+            }
+        }, 1000);
+    </script>
 </body>
 </html>
