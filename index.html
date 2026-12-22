@@ -145,60 +145,6 @@
             width: 100%;
             height: 100%;
         }
-
-        /* Barra de picos e motivo de queda/volta */
-        .diag-bar {
-            background: #0b0f19;
-            border-top: 1px solid #1f2937;
-            border-bottom: 1px solid #1f2937;
-            padding: 8px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            font-size: 11px;
-        }
-        .diag-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .diag-peaks-wrap {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .diag-bars {
-            display: flex;
-            align-items: flex-end;
-            gap: 2px;
-            height: 16px;
-            background: #111827;
-            padding: 2px 4px;
-            border-radius: 4px;
-            border: 1px solid #1f2937;
-        }
-        .diag-bar-seg {
-            width: 4px;
-            height: 20%;
-            background: #10b981;
-            border-radius: 1px;
-            transition: height 0.25s, background 0.25s;
-        }
-        .diag-bar-seg.warn { background: #f59e0b; }
-        .diag-bar-seg.peak { background: #ef4444; }
-        .diag-reason {
-            color: #9ca3af;
-            font-family: monospace;
-            font-size: 11px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .diag-reason.alert { color: #fbbf24; }
-        .diag-reason.crit { color: #f87171; }
-
         .card-footer {
             padding: 12px 16px;
             background: #0b0f19;
@@ -256,6 +202,28 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+        }
+        .keys-group {
+            margin-bottom: 8px;
+        }
+        .keys-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+            font-size: 10px;
+            color: #cbd5e1;
+            text-transform: uppercase;
+        }
+        .key-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        .key-row input {
+            flex: 1;
+            margin-bottom: 0 !important;
         }
         .disparador-panel input {
             width: 100%;
@@ -392,7 +360,6 @@
 </head>
 <body>
 
-    <!-- TELA DE LOGIN -->
     <div id="login-screen">
         <div class="login-box">
             <h2>KBS TV - Restrito</h2>
@@ -402,7 +369,6 @@
         </div>
     </div>
 
-    <!-- PAINEL PRINCIPAL -->
     <div id="main-app">
         <header>
             <h1>Central de Monitoramento - KBS TV</h1>
@@ -412,7 +378,6 @@
         <div class="grid" id="channels-grid"></div>
     </div>
 
-    <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
     <script src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
@@ -426,7 +391,6 @@
 
         const corretPassword = "Sa200783kbs";
         const totalChannels = 4;
-        const channelDiagState = {};
 
         function checkPassword() {
             const inputVal = document.getElementById('password-input').value;
@@ -445,120 +409,44 @@
             }
         }
 
-        function initChannelDiag(canalId, streamUrl) {
-            channelDiagState[canalId] = {
-                peaks: 0,
-                bars: Array(16).fill(20),
-                lastTime: 0,
-                stallTicks: 0,
-                wasStalled: false,
-                lastReason: 'Estável — sem queda detectada',
-                severity: 'ok'
-            };
-            renderDiagBar(canalId);
+        function addKeyRow(canalId, platform, value = '') {
+            const list = document.getElementById(`${platform}List${canalId}`);
+            if (!list) return;
+            const row = document.createElement('div');
+            row.className = 'key-row';
+            const label = platform === 'yt' ? 'YouTube' : 'Facebook';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = `${platform}-key-input`;
+            input.placeholder = `Chave de Stream do ${label}`;
+            input.value = value || '';
 
-            setInterval(async () => {
-                const st = channelDiagState[canalId];
-                if (!st) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-icon-del';
+            btn.title = 'Remover';
+            btn.textContent = '✕';
+            btn.onclick = () => row.remove();
 
-                const player = videojs.getPlayer(`v${canalId}`);
-                const t0 = performance.now();
-                let hlsMs = null;
-                let hlsOk = true;
-
-                try {
-                    const resp = await fetch(`${streamUrl}?_diag=${Date.now()}`, { cache: 'no-store' });
-                    hlsMs = Math.round(performance.now() - t0);
-                    hlsOk = resp.ok;
-                } catch (e) {
-                    hlsMs = Math.round(performance.now() - t0);
-                    hlsOk = false;
-                }
-
-                let curTime = 0;
-                let isWaiting = false;
-                let hasPlayerErr = false;
-
-                if (player) {
-                    curTime = Number(player.currentTime() || 0);
-                    isWaiting = Boolean(player.seeking() || (player.readyState && player.readyState() < 2 && !player.paused()));
-                    hasPlayerErr = Boolean(player.error());
-                }
-
-                const timeAdvancing = Math.abs(curTime - st.lastTime) > 0.05;
-                st.lastTime = curTime;
-
-                let spikeScore = 20;
-                let reason = 'Estável — fluxo contínuo';
-                let severity = 'ok';
-
-                if (!hlsOk || (hlsMs !== null && hlsMs > 2500)) {
-                    spikeScore = 100;
-                    st.stallTicks++;
-                    st.wasStalled = true;
-                    reason = !hlsOk
-                        ? `Origem HLS indisponível (${hlsMs}ms)`
-                        : `Latência alta no HLS (${hlsMs}ms) — risco de queda`;
-                    severity = 'crit';
-                } else if (hasPlayerErr) {
-                    spikeScore = 95;
-                    st.stallTicks++;
-                    st.wasStalled = true;
-                    reason = 'Erro no player/fluxo — pode derrubar ou reconectar';
-                    severity = 'crit';
-                } else if (isWaiting || (!timeAdvancing && player && !player.paused())) {
-                    spikeScore = 80;
-                    st.stallTicks++;
-                    st.wasStalled = true;
-                    reason = `Buffer/travamento (${hlsMs}ms) — aguardando segmento`;
-                    severity = 'alert';
-                } else {
-                    if (st.wasStalled && st.stallTicks >= 1) {
-                        st.peaks++;
-                        const hora = new Date().toTimeString().slice(0, 8);
-                        reason = `Caiu/travou e voltou às ${hora} (HLS ${hlsMs}ms)`;
-                        severity = 'alert';
-                    } else if (hlsMs !== null && hlsMs > 1000) {
-                        spikeScore = 55;
-                        reason = `Pico de resposta HLS (${hlsMs}ms)`;
-                        severity = 'alert';
-                    } else {
-                        spikeScore = Math.min(45, Math.max(15, Math.round((hlsMs || 150) / 20)));
-                        reason = st.lastReason.startsWith('Caiu/travou')
-                            ? st.lastReason
-                            : `Estável (HLS ${hlsMs}ms)`;
-                        severity = st.lastReason.startsWith('Caiu/travou') ? 'alert' : 'ok';
-                    }
-                    st.stallTicks = 0;
-                    st.wasStalled = false;
-                }
-
-                st.lastReason = reason;
-                st.severity = severity;
-                st.bars.push(spikeScore);
-                if (st.bars.length > 16) st.bars.shift();
-
-                renderDiagBar(canalId);
-            }, 2000);
+            row.appendChild(input);
+            row.appendChild(btn);
+            list.appendChild(row);
         }
 
-        function renderDiagBar(canalId) {
-            const st = channelDiagState[canalId];
-            if (!st) return;
+        function getKeysFromList(canalId, platform) {
+            const list = document.getElementById(`${platform}List${canalId}`);
+            if (!list) return [];
+            return Array.from(list.querySelectorAll(`.${platform}-key-input`))
+                .map((el) => el.value.trim())
+                .filter(Boolean);
+        }
 
-            const peaksEl = document.getElementById(`diagPeaks${canalId}`);
-            const barsEl = document.getElementById(`diagBars${canalId}`);
-            const reasonEl = document.getElementById(`diagReason${canalId}`);
-            if (!peaksEl || !barsEl || !reasonEl) return;
-
-            peaksEl.textContent = `Picos/Quedas: ${st.peaks}`;
-            reasonEl.textContent = `Motivo: ${st.lastReason}`;
-            reasonEl.className = `diag-reason ${st.severity === 'crit' ? 'crit' : (st.severity === 'alert' ? 'alert' : '')}`;
-
-            barsEl.innerHTML = st.bars.map((val) => {
-                const cls = val >= 80 ? 'peak' : (val >= 50 ? 'warn' : '');
-                return `<div class="diag-bar-seg ${cls}" style="height:${val}%"></div>`;
-            }).join('');
+        function renderKeysList(canalId, platform, keys) {
+            const list = document.getElementById(`${platform}List${canalId}`);
+            if (!list) return;
+            list.innerHTML = '';
+            const safeKeys = Array.isArray(keys) && keys.length > 0 ? keys : [''];
+            safeKeys.forEach((k) => addKeyRow(canalId, platform, k));
         }
 
         function loadPlayers() {
@@ -579,15 +467,6 @@
                         <div class="video-container">
                             <video id="v${i}" class="video-js vjs-default-skin vjs-big-play-centered" controls preload="auto"></video>
                         </div>
-                        <div class="diag-bar" id="diagBar${i}">
-                            <div class="diag-top">
-                                <div class="diag-peaks-wrap">
-                                    <span id="diagPeaks${i}" style="font-weight:700;color:#e5e7eb;">Picos/Quedas: 0</span>
-                                    <div class="diag-bars" id="diagBars${i}"></div>
-                                </div>
-                                <span class="diag-reason" id="diagReason${i}">Motivo: Aguardando leitura...</span>
-                            </div>
-                        </div>
                         <div class="card-footer">
                             <div class="url-row">
                                 <div class="url-box" id="url${i}">${streamUrl}</div>
@@ -599,8 +478,22 @@
                                     Agendamento & Dias da Semana (Firebase)
                                     <button class="btn-add-schedule" onclick="addScheduleRow(${i})">+ Horário</button>
                                 </h4>
-                                <input type="text" id="ytKey${i}" placeholder="Chave de Stream do YouTube">
-                                <input type="text" id="fbKey${i}" placeholder="Chave de Stream do Facebook (Opcional)">
+
+                                <div class="keys-group">
+                                    <div class="keys-header">
+                                        <span>Contas YouTube</span>
+                                        <button type="button" class="btn-add-schedule" onclick="addKeyRow(${i}, 'yt')">+ YouTube</button>
+                                    </div>
+                                    <div id="ytList${i}"></div>
+                                </div>
+
+                                <div class="keys-group">
+                                    <div class="keys-header">
+                                        <span>Contas Facebook</span>
+                                        <button type="button" class="btn-add-schedule" onclick="addKeyRow(${i}, 'fb')">+ Facebook</button>
+                                    </div>
+                                    <div id="fbList${i}"></div>
+                                </div>
                                 
                                 <div class="schedules-list" id="schedulesList${i}">
                                     <div class="schedule-item">
@@ -637,6 +530,8 @@
                         </div>
                     </div>
                 `;
+                renderKeysList(i, 'yt', ['']);
+                renderKeysList(i, 'fb', ['']);
             }
 
             for (let i = 1; i <= totalChannels; i++) {
@@ -644,8 +539,10 @@
                     const data = snapshot.val();
                     if (!data) return;
 
-                    if (data.yt) document.getElementById(`ytKey${i}`).value = data.yt;
-                    if (data.fb) document.getElementById(`fbKey${i}`).value = data.fb;
+                    const ytKeys = Array.isArray(data.ytKeys) ? data.ytKeys : (data.yt ? [data.yt] : ['']);
+                    const fbKeys = Array.isArray(data.fbKeys) ? data.fbKeys : (data.fb ? [data.fb] : ['']);
+                    renderKeysList(i, 'yt', ytKeys);
+                    renderKeysList(i, 'fb', fbKeys);
 
                     if (data.schedules && Array.isArray(data.schedules)) {
                         const list = document.getElementById(`schedulesList${i}`);
@@ -689,7 +586,6 @@
                         src: streamUrl,
                         type: 'application/x-mpegURL'
                     });
-                    initChannelDiag(i, streamUrl);
                 }
             }, 100);
         }
@@ -724,8 +620,8 @@
         }
 
         function salvarAgendaFirebase(canalId) {
-            const ytKey = document.getElementById(`ytKey${canalId}`).value.trim();
-            const fbKey = document.getElementById(`fbKey${canalId}`).value.trim();
+            const ytKeys = getKeysFromList(canalId, 'yt');
+            const fbKeys = getKeysFromList(canalId, 'fb');
             const list = document.getElementById(`schedulesList${canalId}`);
             const items = list.querySelectorAll('.schedule-item');
 
@@ -744,8 +640,10 @@
             });
 
             db.ref(`channels/${canalId}`).set({
-                yt: ytKey,
-                fb: fbKey,
+                yt: ytKeys[0] || '',
+                fb: fbKeys[0] || '',
+                ytKeys: ytKeys,
+                fbKeys: fbKeys,
                 schedules: schedules
             }, (error) => {
                 if (error) {
@@ -770,10 +668,10 @@
         }
 
         function enviarComando(canalId, acao) {
-            const ytKey = document.getElementById(`ytKey${canalId}`).value.trim();
-            const fbKey = document.getElementById(`fbKey${canalId}`).value.trim();
+            const ytKeys = getKeysFromList(canalId, 'yt');
+            const fbKeys = getKeysFromList(canalId, 'fb');
 
-            if (acao === 'start' && !ytKey && !fbKey) {
+            if (acao === 'start' && ytKeys.length === 0 && fbKeys.length === 0) {
                 alert(`Insira pelo menos uma chave de transmissão para o Canal 0${canalId}!`);
                 return;
             }
@@ -786,8 +684,10 @@
                 body: JSON.stringify({
                     canal: canalId,
                     acao: acao,
-                    yt: ytKey,
-                    fb: fbKey
+                    yt: ytKeys[0] || '',
+                    fb: fbKeys[0] || '',
+                    ytKeys: ytKeys,
+                    fbKeys: fbKeys
                 })
             }).catch(err => console.error("Erro de conexão"));
         }
@@ -830,3 +730,4 @@
     </script>
 </body>
 </html>
+```[cite: 1]
